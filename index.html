@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>僵尸围城：时态大决战 · Tense Siege Pixel Battle</title>
+<style>
+  :root {
+    --bg-dark: #111625;
+    --panel-bg: #1b2438;
+    --border-light: #3b4c73;
+    --red-team: #ff4d5e;
+    --red-dark: #9e1c2b;
+    --blue-team: #38bdf8;
+    --blue-dark: #0369a1;
+    --gold: #fbbf24;
+    --green: #4ade80;
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg-dark);
+    color: var(--text-main);
+    font-family: 'Courier New', Courier, monospace, system-ui, -apple-system, sans-serif;
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* 顶部状态栏 */
+  .top-bar {
+    height: 44px;
+    background: #0b0f19;
+    border-bottom: 3px solid var(--border-light);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    font-weight: bold;
+    font-size: 14px;
+    z-index: 10;
+  }
+
+  .top-title {
+    color: var(--gold);
+    letter-spacing: 1px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .top-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .pixel-btn-sm {
+    background: #273552;
+    color: #fff;
+    border: 2px solid #5c76ad;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 2px 0 #0f172a;
+  }
+  .pixel-btn-sm:active {
+    transform: translateY(2px);
+    box-shadow: none;
+  }
+
+  /* 上半屏：动态实战舞台 (44% 高度) */
+  .arena-section {
+    height: 44%;
+    min-height: 230px;
+    position: relative;
+    background: linear-gradient(180deg, #19223c 0%, #243356 68%, #2d4732 68%, #213625 100%);
+    border-bottom: 4px solid #475569;
+    overflow: hidden;
+    display: flex;
+  }
+
+  /* 像素网格氛围层 */
+  .arena-grid-overlay {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(255,255,255,0.06) 1px, transparent 0);
+    background-size: 16px 16px;
+    pointer-events: none;
+  }
+
+  .lane {
+    flex: 1;
+    position: relative;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .lane-red {
+    border-right: 3px dashed rgba(255, 255, 255, 0.25);
+  }
+
+  /* 冰冻全屏覆盖特效 */
+  .freeze-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(56, 189, 248, 0.28);
+    border: 4px solid #7dd3fc;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.25s;
+    z-index: 6;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 38px;
+    font-weight: bold;
+    color: #e0f2fe;
+    text-shadow: 0 2px 4px #0284c7;
+    font-size: 15px;
+  }
+  .freeze-overlay.active {
+    opacity: 1;
+  }
+
+  /* 火焰光线特效 */
+  .fire-beam {
+    position: absolute;
+    bottom: 34px;
+    height: 44px;
+    background: linear-gradient(90deg, #fef08a, #f97316, #ef4444);
+    box-shadow: 0 0 18px #f97316, 0 -4px 0 #fde047, 0 4px 0 #dc2626;
+    z-index: 7;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .lane-red .fire-beam { left: 68px; right: 10px; }
+  .lane-blue .fire-beam { right: 68px; left: 10px; background: linear-gradient(270deg, #fef08a, #f97316, #ef4444); }
+  .fire-beam.active { opacity: 1; }
+
+  /* 队伍战况 HUD */
+  .lane-hud {
+    position: absolute;
+    top: 8px;
+    left: 10px;
+    right: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 5;
+    background: rgba(11, 15, 25, 0.78);
+    border: 2px solid rgba(255,255,255,0.18);
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+
+  .hp-bar-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .hp-bar {
+    width: 82px;
+    height: 12px;
+    background: #1e293b;
+    border: 2px solid #cbd5e1;
+    position: relative;
+  }
+
+  .hp-fill {
+    height: 100%;
+    transition: width 0.25s;
+  }
+  .hp-red { background: var(--red-team); }
+  .hp-blue { background: var(--blue-team); }
+
+  .streak-badge {
+    padding: 2px 6px;
+    font-weight: bold;
+    background: #1e293b;
+    border: 1px solid var(--gold);
+    color: var(--gold);
+  }
+
+  /* 像素城堡 */
+  .castle {
+    position: absolute;
+    bottom: 24px;
+    width: 64px;
+    height: 82px;
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+  }
+  .lane-red .castle { left: 8px; }
+  .lane-blue .castle { right: 8px; }
+
+  .castle-shake {
+    animation: shake 0.3s ease-in-out;
+  }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    75% { transform: translateX(5px); }
+  }
+
+  /* 实体容器（僵尸、投射物、特效文字） */
+  .entities-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  .zombie-unit {
+    position: absolute;
+    bottom: 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transition: filter 0.15s;
+  }
+
+  .zombie-hp-dots {
+    display: flex;
+    gap: 2px;
+    margin-bottom: 2px;
+  }
+  .z-dot {
+    width: 7px;
+    height: 5px;
+    background: #ef4444;
+    border: 1px solid #000;
+  }
+  .z-dot.empty {
+    background: #334155;
+  }
+
+  .zombie-frozen {
+    filter: hue-rotate(155deg) brightness(1.35) saturate(1.6);
+  }
+
+  .projectile {
+    position: absolute;
+    bottom: 46px;
+    font-size: 20px;
+    z-index: 6;
+    font-weight: bold;
+  }
+
+  .float-text {
+    position: absolute;
+    bottom: 85px;
+    font-weight: 900;
+    font-size: 14px;
+    text-shadow: 2px 2px 0 #000;
+    animation: floatUp 0.85s forwards;
+    z-index: 8;
+    white-space: nowrap;
+  }
+
+  @keyframes floatUp {
+    0% { opacity: 1; transform: translateY(0) scale(1); }
+    100% { opacity: 0; transform: translateY(-34px) scale(1.1); }
+  }
+
+  /* 下半屏：双队独立答题台 (56% 高度) */
+  .quiz-section {
+    flex: 1;
+    display: flex;
+    background: var(--bg-dark);
+    overflow: hidden;
+  }
+
+  .team-console {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 10px 12px;
+    position: relative;
+    overflow-y: auto;
+  }
+
+  .console-red {
+    border-right: 3px solid var(--border-light);
+    background: linear-gradient(180deg, rgba(255,77,94,0.08) 0%, rgba(17,22,37,1) 100%);
+  }
+
+  .console-blue {
+    background: linear-gradient(180deg, rgba(56,189,248,0.08) 0%, rgba(17,22,37,1) 100%);
+  }
+
+  .console-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 13px;
+    font-weight: bold;
+  }
+
+  .skill-preview {
+    font-size: 12px;
+    padding: 2px 8px;
+    background: #1e293b;
+    border: 1px solid #475569;
+    color: #e2e8f0;
+  }
+
+  /* 题目框（无原形提示） */
+  .question-box {
+    background: var(--panel-bg);
+    border: 3px solid var(--border-light);
+    padding: 12px 12px;
+    margin-bottom: 10px;
+    min-height: 76px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    position: relative;
+  }
+
+  .diff-tag {
+    position: absolute;
+    top: 4px;
+    right: 6px;
+    font-size: 10px;
+    color: var(--gold);
+    opacity: 0.85;
+  }
+
+  .sentence-text {
+    font-size: 16px;
+    line-height: 1.45;
+    font-weight: bold;
+    color: #ffffff;
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  .blank-slot {
+    display: inline-block;
+    min-width: 84px;
+    border-bottom: 3px solid var(--gold);
+    color: var(--gold);
+    text-align: center;
+    padding: 0 4px;
+  }
+
+  /* 4 选 1 按钮网格 */
+  .options-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    flex: 1;
+  }
+
+  .opt-btn {
+    background: #23304d;
+    border: 3px solid #475d8c;
+    color: #f8fafc;
+    font-size: 15px;
+    font-weight: bold;
+    padding: 10px 8px;
+    cursor: pointer;
+    text-align: center;
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    box-shadow: 0 3px 0 #0f172a;
+    transition: transform 0.06s, background 0.12s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .opt-btn:hover:not(:disabled) {
+    background: #2e3f63;
+    border-color: #7da1e8;
+  }
+
+  .opt-btn:active:not(:disabled) {
+    transform: translateY(3px);
+    box-shadow: none;
+  }
+
+  .opt-btn.correct-flash {
+    background: #15803d !important;
+    border-color: #4ade80 !important;
+    color: #fff !important;
+  }
+
+  .opt-btn.wrong-flash {
+    background: #b91c1c !important;
+    border-color: #f87171 !important;
+    color: #fff !important;
+  }
+
+  /* 4连对终极技能二选一浮层 */
+  .ult-choice-overlay {
+    position: absolute;
+    inset: 8px;
+    background: rgba(11, 15, 25, 0.94);
+    border: 3px solid var(--gold);
+    z-index: 15;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    text-align: center;
+  }
+  .ult-choice-overlay.active {
+    display: flex;
+  }
+
+  .ult-title {
+    color: var(--gold);
+    font-size: 16px;
+    font-weight: 900;
+    margin-bottom: 10px;
+  }
+
+  .ult-btns {
+    display: flex;
+    gap: 10px;
+    width: 100%;
+  }
+
+  .ult-btn {
+    flex: 1;
+    padding: 14px 8px;
+    font-size: 14px;
+    font-weight: bold;
+    color: #fff;
+    cursor: pointer;
+    border: 3px solid #fff;
+  }
+  .ult-fire { background: linear-gradient(180deg, #ef4444, #b91c1c); }
+  .ult-ice { background: linear-gradient(180deg, #0ea5e9, #0369a1); }
+
+  /* 弹窗（开始设置 & 结算界面） */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(7, 10, 18, 0.9);
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  .modal-card {
+    background: var(--panel-bg);
+    border: 4px solid var(--gold);
+    max-width: 560px;
+    width: 100%;
+    padding: 20px;
+    text-align: center;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+  }
+
+  .modal-card h1 {
+    margin: 0 0 10px;
+    font-size: 22px;
+    color: var(--gold);
+  }
+
+  .rules-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    text-align: left;
+    background: #111827;
+    border: 2px solid #374151;
+    padding: 10px;
+    margin: 12px 0 16px;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .start-btn {
+    background: #16a34a;
+    color: #fff;
+    border: 3px solid #86efac;
+    padding: 12px 28px;
+    font-size: 18px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #14532d;
+  }
+  .start-btn:active {
+    transform: translateY(4px);
+    box-shadow: none;
+  }
+</style>
+</head>
+<body>
+
+  <!-- 顶部栏 -->
+  <div class="top-bar">
+    <div class="top-title">
+      <span>🏰 僵尸围城：时态大决战</span>
+      <span style="font-size:11px;color:#94a3b8;">CEFR B1–B2 · THINK 0–2</span>
+    </div>
+    <div class="top-controls">
+      <span id="timerDisplay" style="color:#4ade80;">⏱ 03:00</span>
+      <button class="pixel-btn-sm" id="soundToggleBtn" onclick="toggleSound()">🔊 音效:开</button>
+      <button class="pixel-btn-sm" onclick="resetToMenu()">🔄 重开</button>
+    </div>
+  </div>
+
+  <!-- 上半屏：动态实战舞台 -->
+  <div class="arena-section">
+    <div class="arena-grid-overlay"></div>
+
+    <!-- 红队战场（左城右怪） -->
+    <div class="lane lane-red" id="lane-red">
+      <div class="lane-hud">
+        <div class="hp-bar-wrap">
+          <span style="color:var(--red-team);font-weight:900;">红队城堡</span>
+          <div class="hp-bar"><div class="hp-fill hp-red" id="hp-fill-red" style="width:100%"></div></div>
+          <span id="hp-text-red">100</span>
+        </div>
+        <div>
+          <span class="streak-badge" id="streak-red">连对: 0</span>
+          <span style="margin-left:4px;color:#cbd5e1;" id="score-red">击杀: 0</span>
+        </div>
+      </div>
+
+      <div class="freeze-overlay" id="freeze-red">❄️ 全场冰冻中 (6s) ❄️</div>
+      <div class="fire-beam" id="fire-red"></div>
+
+      <div class="castle" id="castle-red">
+        <!-- 像素红方城堡 SVG -->
+        <svg width="60" height="76" viewBox="0 0 16 20" shape-rendering="crispEdges">
+          <rect x="1" y="2" width="3" height="3" fill="#ff4d5e"/>
+          <rect x="6" y="2" width="4" height="3" fill="#ff4d5e"/>
+          <rect x="12" y="2" width="3" height="3" fill="#ff4d5e"/>
+          <rect x="1" y="5" width="14" height="15" fill="#94a3b8"/>
+          <rect x="2" y="5" width="12" height="15" fill="#cbd5e1"/>
+          <rect x="4" y="8" width="2" height="3" fill="#1e293b"/>
+          <rect x="10" y="8" width="2" height="3" fill="#1e293b"/>
+          <rect x="6" y="13" width="4" height="7" fill="#7c2d12"/>
+          <rect x="7" y="0" width="2" height="2" fill="#fbbf24"/>
+        </svg>
+      </div>
+      <div class="entities-layer" id="entities-red"></div>
+    </div>
+
+    <!-- 蓝队战场（右城左怪） -->
+    <div class="lane lane-blue" id="lane-blue">
+      <div class="lane-hud">
+        <div>
+          <span style="margin-right:4px;color:#cbd5e1;" id="score-blue">击杀: 0</span>
+          <span class="streak-badge" id="streak-blue">连对: 0</span>
+        </div>
+        <div class="hp-bar-wrap">
+          <span id="hp-text-blue">100</span>
+          <div class="hp-bar"><div class="hp-fill hp-blue" id="hp-fill-blue" style="width:100%"></div></div>
+          <span style="color:var(--blue-team);font-weight:900;">蓝队城堡</span>
+        </div>
+      </div>
+
+      <div class="freeze-overlay" id="freeze-blue">❄️ 全场冰冻中 (6s) ❄️</div>
+      <div class="fire-beam" id="fire-blue"></div>
+
+      <div class="castle" id="castle-blue">
+        <!-- 像素蓝方城堡 SVG -->
+        <svg width="60" height="76" viewBox="0 0 16 20" shape-rendering="crispEdges">
+          <rect x="1" y="2" width="3" height="3" fill="#38bdf8"/>
+          <rect x="6" y="2" width="4" height="3" fill="#38bdf8"/>
+          <rect x="12" y="2" width="3" height="3" fill="#38bdf8"/>
+          <rect x="1" y="5" width="14" height="15" fill="#94a3b8"/>
+          <rect x="2" y="5" width="12" height="15" fill="#cbd5e1"/>
+          <rect x="4" y="8" width="2" height="3" fill="#1e293b"/>
+          <rect x="10" y="8" width="2" height="3" fill="#1e293b"/>
+          <rect x="6" y="13" width="4" height="7" fill="#1e3a8a"/>
+          <rect x="7" y="0" width="2" height="2" fill="#fbbf24"/>
+        </svg>
+      </div>
+      <div class="entities-layer" id="entities-blue"></div>
+    </div>
+  </div>
+
+  <!-- 下半屏：双队独立答题台 -->
+  <div class="quiz-section">
+    <!-- 红队控制台 -->
+    <div class="team-console console-red" id="console-red">
+      <div class="console-header">
+        <span style="color:var(--red-team);">🛡️ 红队作答区 (独立题库)</span>
+        <span class="skill-preview" id="skill-preview-red">下阶技能: 🏹 弓箭 (伤害+0)</span>
+      </div>
+      <div class="question-box">
+        <span class="diff-tag" id="diff-red">Lv.1</span>
+        <div class="sentence-text" id="q-text-red">准备就绪...</div>
+      </div>
+      <div class="options-grid" id="opts-red"></div>
+
+      <!-- 4连对大招选择 -->
+      <div class="ult-choice-overlay" id="ult-red">
+        <div class="ult-title">⚡ 4 连对达成！选择城堡终极奥义 ⚡</div>
+        <div class="ult-btns">
+          <button class="ult-btn ult-fire" onclick="triggerUltimate('red', 'fire')">🔥 火焰光线<br><span style="font-size:11px;">贯穿烧毁前排 5 只僵尸</span></button>
+          <button class="ult-btn ult-ice" onclick="triggerUltimate('red', 'ice')">❄️ 冷冻光线<br><span style="font-size:11px;">冰冻本路全部僵尸 6 秒</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 蓝队控制台 -->
+    <div class="team-console console-blue" id="console-blue">
+      <div class="console-header">
+        <span style="color:var(--blue-team);">🛡️ 蓝队作答区 (独立题库)</span>
+        <span class="skill-preview" id="skill-preview-blue">下阶技能: 🏹 弓箭 (伤害+0)</span>
+      </div>
+      <div class="question-box">
+        <span class="diff-tag" id="diff-blue">Lv.1</span>
+        <div class="sentence-text" id="q-text-blue">准备就绪...</div>
+      </div>
+      <div class="options-grid" id="opts-blue"></div>
+
+      <!-- 4连对大招选择 -->
+      <div class="ult-choice-overlay" id="ult-blue">
+        <div class="ult-title">⚡ 4 连对达成！选择城堡终极奥义 ⚡</div>
+        <div class="ult-btns">
+          <button class="ult-btn ult-fire" onclick="triggerUltimate('blue', 'fire')">🔥 火焰光线<br><span style="font-size:11px;">贯穿烧毁前排 5 只僵尸</span></button>
+          <button class="ult-btn ult-ice" onclick="triggerUltimate('blue', 'ice')">❄️ 冷冻光线<br><span style="font-size:11px;">冰冻本路全部僵尸 6 秒</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 开始与结算弹窗 -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal-card" id="modalContent">
+      <h1>🏰 僵尸围城：时态大决战</h1>
+      <p style="font-size:13px;color:#cbd5e1;margin:4px 0;">CEFR B1–B2 十大时态与被动语态 · THINK 0–2 核心词汇</p>
+      <div class="rules-grid">
+        <div>⚔️ <b>先答对先攻击</b>：独立节奏，答对立刻出招</div>
+        <div>🛡️ <b>防作弊独立题池</b>：红蓝两边绝不同时出同题</div>
+        <div>🏹 <b>1连对</b>：弓箭 (1次伤害)</div>
+        <div>💣 <b>2连对</b>：炮弹 (2次伤害)</div>
+        <div>🧨 <b>3连对</b>：像素自爆兵 (炸死前2只僵尸)</div>
+        <div>🔥❄️ <b>4连对</b>：火焰光线(烧5只) / 冰冻6秒</div>
+        <div>📈 <b>连胜递增</b>：题目变难，伤害逐级 <b>+5</b></div>
+        <div>🧟 <b>5:3:1 尸潮</b>：1血小僵 / 2血中僵 / 3血大僵</div>
+      </div>
+      <button class="start-btn" onclick="startGame()">▶ 开始守城对决</button>
+    </div>
+  </div>
+
+<script>
+// ==========================================
+// 1. 题库：10 大时态 + 被动语态 (Tier 1~2 / THINK 0~2 词汇，无原形提示)
+// level: 1 (基础时态) -> 2 (进行/完成/被动) -> 3 (完成进行/过去完成/复杂被动)
+// ==========================================
+const QUESTION_BANK = [
+  // --- Level 1: 一般现在 / 一般过去 / 将来时 / 基础现在进行 ---
+  { id: 1, level: 1, tense: "一般现在时", q: "Our school library ___ at 8:00 every morning except Sunday.", opts: ["opens", "opened", "is opening", "has opened"], ans: "opens" },
+  { id: 2, level: 1, tense: "一般现在时", q: "Water ___ at 100 degrees Celsius under normal pressure.", opts: ["boils", "boiled", "will boil", "has been boiling"], ans: "boils" },
+  { id: 3, level: 1, tense: "一般过去时", q: "Yesterday afternoon, we ___ a great documentary about space travel.", opts: ["watched", "watch", "have watched", "were watching"], ans: "watched" },
+  { id: 4, level: 1, tense: "一般过去时", q: "Tom ___ his keys on the bus, so he couldn't open the door.", opts: ["left", "leaves", "has left", "was leaving"], ans: "left" },
+  { id: 5, level: 1, tense: "将来时", q: "Look at those dark clouds! It ___ very soon.", opts: ["is going to rain", "rained", "has rained", "was raining"], ans: "is going to rain" },
+  { id: 6, level: 1, tense: "将来时", q: "Don't worry about the heavy box. I ___ you carry it upstairs.", opts: ["will help", "helped", "have helped", "was helping"], ans: "will help" },
+  { id: 7, level: 1, tense: "现在进行时", q: "Be quiet! The students ___ their final listening exam right now.", opts: ["are taking", "take", "took", "have taken"], ans: "are taking" },
+  { id: 8, level: 1, tense: "现在进行时", q: "Look! Sarah ___ a bright yellow jacket today.", opts: ["is wearing", "wears", "wore", "had worn"], ans: "is wearing" },
+  { id: 9, level: 1, tense: "一般过去时", q: "Two years ago, my family ___ to a quiet town near the sea.", opts: ["moved", "moves", "has moved", "is moving"], ans: "moved" },
+  { id: 10, level: 1, tense: "一般现在时", q: "My brother rarely ___ fast food because he wants to stay healthy.", opts: ["eats", "ate", "is eating", "was eating"], ans: "eats" },
+  { id: 11, level: 1, tense: "将来时", q: "Next Monday, our class ___ the science museum in the city center.", opts: ["will visit", "visited", "has visited", "was visiting"], ans: "will visit" },
+  { id: 12, level: 1, tense: "现在进行时", q: "Where is Leo? He ___ his bike in the backyard at the moment.", opts: ["is fixing", "fixes", "fixed", "had fixed"], ans: "is fixing" },
+
+  // --- Level 2: 过去进行 / 现在完成 / 被动语态 ---
+  { id: 13, level: 2, tense: "过去进行时", q: "While I ___ dinner last night, the lights suddenly went out.", opts: ["was cooking", "cooked", "have cooked", "cook"], ans: "was cooking" },
+  { id: 14, level: 2, tense: "过去进行时", q: "At 9 p.m. yesterday, they ___ for the English speech contest.", opts: ["were practicing", "practiced", "have practiced", "practice"], ans: "were practicing" },
+  { id: 15, level: 2, tense: "现在完成时", q: "I ___ this adventure novel three times, and I still love it.", opts: ["have read", "read", "was reading", "will read"], ans: "have read" },
+  { id: 16, level: 2, tense: "现在完成时", q: "Mr. Green ___ in our school since he graduated from college.", opts: ["has taught", "taught", "is teaching", "was teaching"], ans: "has taught" },
+  { id: 17, level: 2, tense: "现在完成时", q: "We can't enter the classroom because someone ___ the door.", opts: ["has locked", "locks", "was locking", "will lock"], ans: "has locked" },
+  { id: 18, level: 2, tense: "被动语态", q: "Millions of smartphones ___ in this modern factory every year.", opts: ["are produced", "produce", "produced", "are producing"], ans: "are produced" },
+  { id: 19, level: 2, tense: "被动语态", q: "The old stone bridge ___ over two hundred years ago.", opts: ["was built", "built", "is built", "has built"], ans: "was built" },
+  { id: 20, level: 2, tense: "被动语态", q: "All the classroom windows must ___ before you leave school.", opts: ["be closed", "close", "closed", "closing"], ans: "be closed" },
+  { id: 21, level: 2, tense: "过去进行时", q: "When the teacher walked in, two boys ___ paper planes.", opts: ["were throwing", "threw", "have thrown", "throw"], ans: "were throwing" },
+  { id: 22, level: 2, tense: "现在完成时", q: "Have you ___ your science project to the teacher yet?", opts: ["handed in", "hand in", "handing in", "hands in"], ans: "handed in" },
+  { id: 23, level: 2, tense: "被动语态", q: "English ___ as an official language in many countries worldwide.", opts: ["is spoken", "speaks", "spoke", "was speaking"], ans: "is spoken" },
+  { id: 24, level: 2, tense: "被动语态", q: "The lost puppy ___ near the park gate by a kind student yesterday.", opts: ["was found", "found", "has found", "is finding"], ans: "was found" },
+
+  // --- Level 3: 过去完成 / 现在完成进行 / 过去完成进行 / 进阶被动 ---
+  { id: 25, level: 3, tense: "过去完成时", q: "By the time we arrived at the station, the train ___.", opts: ["had already left", "has already left", "already leaves", "was leaving"], ans: "had already left" },
+  { id: 26, level: 3, tense: "过去完成时", q: "She realized she ___ her wallet at home when she reached the shop.", opts: ["had forgotten", "has forgotten", "forgot", "was forgetting"], ans: "had forgotten" },
+  { id: 27, level: 3, tense: "过去完成时", q: "Before he moved to London, he ___ never ___ snow.", opts: ["had / seen", "has / seen", "did / see", "was / seeing"], ans: "had / seen" },
+  { id: 28, level: 3, tense: "现在完成进行时", q: "It ___ non-stop since early morning, and the streets are wet.", opts: ["has been raining", "rained", "is raining", "had rained"], ans: "has been raining" },
+  { id: 29, level: 3, tense: "现在完成进行时", q: "You look exhausted! How long ___ you ___ on that math problem?", opts: ["have / been working", "did / work", "are / working", "had / worked"], ans: "have / been working" },
+  { id: 30, level: 3, tense: "现在完成进行时", q: "My sister ___ the piano for two hours and hasn't taken a break.", opts: ["has been playing", "played", "plays", "had played"], ans: "has been playing" },
+  { id: 31, level: 3, tense: "过去完成进行时", q: "They ___ for over an hour before the rescue team finally arrived.", opts: ["had been waiting", "have been waiting", "are waiting", "waited"], ans: "had been waiting" },
+  { id: 32, level: 3, tense: "过去完成进行时", q: "His eyes were red because he ___ computer games all night.", opts: ["had been playing", "has been playing", "is playing", "plays"], ans: "had been playing" },
+  { id: 33, level: 3, tense: "过去完成进行时", q: "The ground was covered with leaves because the wind ___ hard all day.", opts: ["had been blowing", "has been blowing", "blows", "is blowing"], ans: "had been blowing" },
+  { id: 34, level: 3, tense: "被动语态", q: "A new sports center ___ in our neighborhood next year.", opts: ["will be built", "will build", "has built", "was building"], ans: "will be built" },
+  { id: 35, level: 3, tense: "被动语态", q: "So far, more than fifty trees ___ around our school playground.", opts: ["have been planted", "have planted", "were planting", "planted"], ans: "have been planted" },
+  { id: 36, level: 3, tense: "过去完成时", q: "After the storm ___ , the villagers came out to repair their roofs.", opts: ["had passed", "has passed", "passes", "is passing"], ans: "had passed" }
+];
+
+// ==========================================
+// 2. 8-Bit 像素音效引擎 (Web Audio API)
+// ==========================================
+let soundEnabled = true;
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function playTone(freq, type, duration, delay = 0) {
+  if (!soundEnabled) return;
+  try {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+    gain.gain.setValueAtTime(0.12, audioCtx.currentTime + delay);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(audioCtx.currentTime + delay);
+    osc.stop(audioCtx.currentTime + delay + duration);
+  } catch (e) {}
+}
+
+function sfxAttack(tier) {
+  if (tier === 1) { // 弓箭
+    playTone(620, 'square', 0.08);
+    playTone(880, 'square', 0.1, 0.06);
+  } else if (tier === 2) { // 炮弹
+    playTone(180, 'sawtooth', 0.18);
+    playTone(110, 'square', 0.25, 0.08);
+  } else if (tier === 3) { // 自爆兵
+    playTone(300, 'square', 0.08);
+    playTone(450, 'square', 0.08, 0.08);
+    playTone(95, 'sawtooth', 0.35, 0.16);
+  } else { // 终极光线
+    playTone(520, 'sawtooth', 0.12);
+    playTone(780, 'sawtooth', 0.15, 0.1);
+    playTone(1040, 'square', 0.25, 0.2);
+  }
+}
+
+function sfxWrong() {
+  playTone(160, 'sawtooth', 0.18);
+  playTone(120, 'sawtooth', 0.22, 0.12);
+}
+
+function toggleSound() {
+  soundEnabled = !soundEnabled;
+  document.getElementById('soundToggleBtn').textContent = soundEnabled ? '🔊 音效:开' : '🔇 音效:关';
+}
+
+// ==========================================
+// 3. 游戏核心状态与防作弊双轨题库
+// ==========================================
+const GAME_DURATION = 180; // 3分钟
+let gameRunning = false;
+let timeLeft = GAME_DURATION;
+let loopTimer = null;
+let spawnTimer = null;
+let clockTimer = null;
+
+const state = {
+  red: {
+    hp: 100,
+    streak: 0,
+    kills: 0,
+    currentQ: null,
+    usedIds: new Set(),
+    zombies: [],
+    freezeUntil: 0,
+    locked: false
+  },
+  blue: {
+    hp: 100,
+    streak: 0,
+    kills: 0,
+    currentQ: null,
+    usedIds: new Set(),
+    zombies: [],
+    freezeUntil: 0,
+    locked: false
+  }
+};
+
+let zombieIdCounter = 1;
+
+// 防作弊独立抽题：保证两边同一时间绝不出现相同题目，且随连胜提升难度
+function getNextQuestion(team) {
+  const otherTeam = team === 'red' ? 'blue' : 'red';
+  const otherQId = state[otherTeam].currentQ ? state[otherTeam].currentQ.id : -1;
+  const streak = state[team].streak;
+
+  // 难度自适应：连对 0-1 优先 Lv1，连对 2 优先 Lv2，连对 3+ 优先 Lv3
+  let targetLevel = 1;
+  if (streak === 2) targetLevel = 2;
+  else if (streak >= 3) targetLevel = 3;
+
+  let pool = QUESTION_BANK.filter(
+    q => q.level === targetLevel && !state[team].usedIds.has(q.id) && q.id !== otherQId
+  );
+
+  // 如果当前难度池抽完，放宽到所有未做过且不与对方冲突的题
+  if (pool.length === 0) {
+    pool = QUESTION_BANK.filter(q => !state[team].usedIds.has(q.id) && q.id !== otherQId);
+  }
+
+  // 如果全部题库轮完，重置本队已用记录（依然排除对方当前题）
+  if (pool.length === 0) {
+    state[team].usedIds.clear();
+    pool = QUESTION_BANK.filter(q => q.id !== otherQId);
+  }
+
+  const chosen = pool[Math.floor(Math.random() * pool.length)];
+  state[team].usedIds.add(chosen.id);
+  state[team].currentQ = chosen;
+  return chosen;
+}
+
+function shuffleArray(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function renderQuestion(team) {
+  const qObj = getNextQuestion(team);
+  const qEl = document.getElementById(`q-text-${team}`);
+  const optsEl = document.getElementById(`opts-${team}`);
+  const diffEl = document.getElementById(`diff-${team}`);
+
+  diffEl.textContent = `Lv.${qObj.level} · 连对${state[team].streak}`;
+  qEl.innerHTML = qObj.q.replace('___', '<span class="blank-slot">?</span>');
+
+  optsEl.innerHTML = '';
+  const shuffledOpts = shuffleArray(qObj.opts);
+  shuffledOpts.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.className = 'opt-btn';
+    btn.textContent = opt;
+    btn.onclick = () => handleAnswer(team, opt, btn);
+    optsEl.appendChild(btn);
+  });
+}
+
+function updateSkillPreview(team) {
+  const streak = state[team].streak;
+  const bonusDmg = streak * 5;
+  const nextStep = streak + 1;
+  let skillName = '🏹 弓箭 (1次伤害)';
+  if (nextStep === 2) skillName = '💣 炮弹 (2次伤害)';
+  else if (nextStep === 3) skillName = '🧨 自爆兵 (炸前2只)';
+  else if (nextStep >= 4) skillName = '🔥❄️ 终极光线二选一';
+
+  document.getElementById(`skill-preview-${team}`).textContent =
+    `下阶: ${skillName} | 威力+${bonusDmg}`;
+  document.getElementById(`streak-${team}`).textContent = `连对: ${streak}`;
+}
+
+// ==========================================
+// 4. 作答判定与城堡技能释放
+// ==========================================
+function handleAnswer(team, selectedOpt, btnEl) {
+  if (!gameRunning || state[team].locked) return;
+  const qObj = state[team].currentQ;
+  const isCorrect = selectedOpt === qObj.ans;
+
+  state[team].locked = true;
+  const allBtns = document.querySelectorAll(`#opts-${team} .opt-btn`);
+  allBtns.forEach(b => (b.disabled = true));
+
+  if (isCorrect) {
+    btnEl.classList.add('correct-flash');
+    state[team].streak += 1;
+    const streak = state[team].streak;
+    const bonusDmg = (streak - 1) * 5; // 连击伤害逐渐 +5
+    updateSkillPreview(team);
+
+    if (streak === 1) {
+      sfxAttack(1);
+      fireProjectile(team, '🏹', 1, bonusDmg, false);
+    } else if (streak === 2) {
+      sfxAttack(2);
+      fireProjectile(team, '💣', 2, bonusDmg, true);
+    } else if (streak === 3) {
+      sfxAttack(3);
+      deployBomber(team, bonusDmg);
+    } else if (streak >= 4) {
+      sfxAttack(4);
+      // 弹出火焰/冷冻光线二选一
+      document.getElementById(`ult-${team}`).classList.add('active');
+      return; // 等待选择大招后再刷新题目
+    }
+
+    setTimeout(() => {
+      state[team].locked = false;
+      renderQuestion(team);
+    }, 320);
+  } else {
+    btnEl.classList.add('wrong-flash');
+    sfxWrong();
+    state[team].streak = 0;
+    updateSkillPreview(team);
+    spawnFloatText(team, '❌ 连击中断!', '#f87171', 90);
+
+    setTimeout(() => {
+      state[team].locked = false;
+      renderQuestion(team);
+    }, 550);
+  }
+}
+
+// 4连对大招触发
+function triggerUltimate(team, type) {
+  document.getElementById(`ult-${team}`).classList.remove('active');
+  const bonusDmg = (state[team].streak - 1) * 5;
+  // 释放完4连大招后重置连击循环，保持战斗节奏刺激
+  state[team].streak = 0;
+  updateSkillPreview(team);
+
+  if (type === 'fire') {
+    const beam = document.getElementById(`fire-${team}`);
+    beam.classList.add('active');
+    setTimeout(() => beam.classList.remove('active'), 480);
+
+    // 烧死前排最多 5 只僵尸
+    const list = getSortedZombies(team);
+    const targets = list.slice(0, 5);
+    targets.forEach(z => {
+      z.hp = 0;
+      state[team].kills += 1;
+    });
+    state[team].zombies = state[team].zombies.filter(z => z.hp > 0);
+    document.getElementById(`score-${team}`).textContent = `击杀: ${state[team].kills}`;
+    spawnFloatText(team, `🔥 火焰贯穿! 灭杀${targets.length}只 (+${bonusDmg})`, '#fbbf24', 120);
+  } else if (type === 'ice') {
+    state[team].freezeUntil = Date.now() + 6000;
+    const fOverlay = document.getElementById(`freeze-${team}`);
+    fOverlay.classList.add('active');
+    spawnFloatText(team, `❄️ 绝对零度! 冰冻6秒 (+${bonusDmg})`, '#38bdf8', 120);
+  }
+
+  state[team].locked = false;
+  renderQuestion(team);
+}
+
+// 排序：距离本方城堡最近的僵尸排在最前
+function getSortedZombies(team) {
+  return [...state[team].zombies].sort((a, b) => a.dist - b.dist);
+}
+
+// 1连对弓箭 & 2连对炮弹
+function fireProjectile(team, icon, hitCount, bonusDmg, splash) {
+  const layer = document.getElementById(`entities-${team}`);
+  const proj = document.createElement('div');
+  proj.className = 'projectile';
+  proj.textContent = icon;
+  layer.appendChild(proj);
+
+  const sorted = getSortedZombies(team);
+  const targetDist = sorted.length > 0 ? sorted[0].dist : 260;
+  let cur = 62;
+  const step = Math.max(18, (targetDist - cur) / 8);
+
+  const anim = setInterval(() => {
+    cur += step;
+    if (team === 'red') proj.style.left = cur + 'px';
+    else proj.style.right = cur + 'px';
+
+    if (cur >= targetDist) {
+      clearInterval(anim);
+      proj.remove();
+      applyHitToFront(team, hitCount, bonusDmg, splash);
+    }
+  }, 22);
+}
+
+function applyHitToFront(team, hitCount, bonusDmg, splash) {
+  const sorted = getSortedZombies(team);
+  if (sorted.length === 0) {
+    spawnFloatText(team, `✨ 蓄力威慑 (+${bonusDmg})`, '#fde047', 90);
+    return;
+  }
+
+  const front = sorted[0];
+  front.hp -= hitCount;
+  spawnFloatText(team, `-${hitCount}HP (威力+${bonusDmg})`, '#fbbf24', front.dist);
+
+  if (front.hp <= 0) {
+    state[team].kills += 1;
+  }
+
+  // 2连炮弹附带轻微溅射
+  if (splash && sorted.length > 1) {
+    sorted[1].hp -= 1;
+    if (sorted[1].hp <= 0) state[team].kills += 1;
+  }
+
+  state[team].zombies = state[team].zombies.filter(z => z.hp > 0);
+  document.getElementById(`score-${team}`).textContent = `击杀: ${state[team].kills}`;
+}
+
+// 3连对自爆兵：炸死最前面 2 只僵尸
+function deployBomber(team, bonusDmg) {
+  const layer = document.getElementById(`entities-${team}`);
+  const bomber = document.createElement('div');
+  bomber.className = 'projectile';
+  bomber.textContent = '🧨🏃';
+  layer.appendChild(bomber);
+
+  const sorted = getSortedZombies(team);
+  const targetDist = sorted.length > 0 ? sorted[0].dist : 220;
+  let cur = 62;
+  const step = Math.max(16, (targetDist - cur) / 10);
+
+  const anim = setInterval(() => {
+    cur += step;
+    if (team === 'red') bomber.style.left = cur + 'px';
+    else bomber.style.right = cur + 'px';
+
+    if (cur >= targetDist) {
+      clearInterval(anim);
+      bomber.textContent = '💥💥';
+      setTimeout(() => bomber.remove(), 260);
+
+      const targets = getSortedZombies(team).slice(0, 2);
+      targets.forEach(z => {
+        z.hp = 0;
+        state[team].kills += 1;
+      });
+      state[team].zombies = state[team].zombies.filter(z => z.hp > 0);
+      document.getElementById(`score-${team}`).textContent = `击杀: ${state[team].kills}`;
+      spawnFloatText(team, `💥 自爆双杀! (+${bonusDmg})`, '#f97316', targetDist);
+    }
+  }, 24);
+}
+
+function spawnFloatText(team, text, color, distPx) {
+  const layer = document.getElementById(`entities-${team}`);
+  const el = document.createElement('div');
+  el.className = 'float-text';
+  el.textContent = text;
+  el.style.color = color;
+  if (team === 'red') el.style.left = Math.min(260, Math.max(40, distPx)) + 'px';
+  else el.style.right = Math.min(260, Math.max(40, distPx)) + 'px';
+  layer.appendChild(el);
+  setTimeout(() => el.remove(), 850);
+}
+
+// ==========================================
+// 5. 5:3:1 僵尸生成器与帧更新
+// ==========================================
+function pickZombieType() {
+  // 比例 5 : 3 : 1 (总数 9)
+  const r = Math.floor(Math.random() * 9);
+  if (r < 5) {
+    return { type: 'small', maxHp: 1, hp: 1, speed: 0.52, size: 32, color: '#4ade80' };
+  } else if (r < 8) {
+    return { type: 'mid', maxHp: 2, hp: 2, speed: 0.38, size: 40, color: '#facc15' };
+  } else {
+    return { type: 'big', maxHp: 3, hp: 3, speed: 0.27, size: 50, color: '#c084fc' };
+  }
+}
+
+function spawnZombieWave() {
+  if (!gameRunning) return;
+  ['red', 'blue'].forEach(team => {
+    const laneEl = document.getElementById(`lane-${team}`);
+    const startDist = (laneEl.clientWidth || 380) - 36;
+    const zBase = pickZombieType();
+    state[team].zombies.push({
+      id: zombieIdCounter++,
+      ...zBase,
+      dist: startDist
+    });
+  });
+}
+
+function getZombieSVG(z, team) {
+  const flip = team === 'red' ? 'transform="scale(-1,1) translate(-16,0)"' : '';
+  return `
+    <svg width="${z.size}" height="${z.size + 8}" viewBox="0 0 16 20" shape-rendering="crispEdges">
+      <g ${flip}>
+        <rect x="4" y="1" width="8" height="7" fill="${z.color}"/>
+        <rect x="9" y="3" width="2" height="2" fill="#ef4444"/>
+        <rect x="3" y="8" width="10" height="7" fill="#334155"/>
+        <rect x="9" y="9" width="6" height="2" fill="${z.color}"/>
+        <rect x="4" y="15" width="3" height="5" fill="#1e293b"/>
+        <rect x="9" y="15" width="3" height="5" fill="#1e293b"/>
+      </g>
+    </svg>
+  `;
+}
+
+function updateBattleFrame() {
+  if (!gameRunning) return;
+  const now = Date.now();
+
+  ['red', 'blue'].forEach(team => {
+    const isFrozen = now < state[team].freezeUntil;
+    const fOverlay = document.getElementById(`freeze-${team}`);
+    if (!isFrozen && fOverlay.classList.contains('active')) {
+      fOverlay.classList.remove('active');
+    }
+
+    const layer = document.getElementById(`entities-${team}`);
+    // 保留飘字与飞行道具，仅重绘僵尸 DOM
+    const oldZombies = layer.querySelectorAll('.zombie-unit');
+    oldZombies.forEach(el => el.remove());
+
+    const survivors = [];
+    state[team].zombies.forEach(z => {
+      if (!isFrozen) {
+        z.dist -= z.speed;
+      }
+
+      // 撞击城堡判定
+      if (z.dist <= 58) {
+        const dmg = z.maxHp * 6;
+        state[team].hp = Math.max(0, state[team].hp - dmg);
+        updateCastleHUD(team);
+        const castleEl = document.getElementById(`castle-${team}`);
+        castleEl.classList.remove('castle-shake');
+        void castleEl.offsetWidth;
+        castleEl.classList.add('castle-shake');
+        spawnFloatText(team, `-${dmg} 城堡受损!`, '#ef4444', 60);
+      } else {
+        survivors.push(z);
+        const unit = document.createElement('div');
+        unit.className = 'zombie-unit' + (isFrozen ? ' zombie-frozen' : '');
+        if (team === 'red') unit.style.left = z.dist + 'px';
+        else unit.style.right = z.dist + 'px';
+
+        let dotsHtml = '<div class="zombie-hp-dots">';
+        for (let i = 0; i < z.maxHp; i++) {
+          dotsHtml += `<span class="z-dot ${i < z.hp ? '' : 'empty'}"></span>`;
+        }
+        dotsHtml += '</div>';
+
+        unit.innerHTML = dotsHtml + getZombieSVG(z, team);
+        layer.appendChild(unit);
+      }
+    });
+
+    state[team].zombies = survivors;
+
+    if (state[team].hp <= 0) {
+      endGame(team === 'red' ? '蓝队获胜！红队城堡已沦陷' : '红队获胜！蓝队城堡已沦陷');
+    }
+  });
+}
+
+function updateCastleHUD(team) {
+  const hp = state[team].hp;
+  document.getElementById(`hp-fill-${team}`).style.width = hp + '%';
+  document.getElementById(`hp-text-${team}`).textContent = hp;
+}
+
+// ==========================================
+// 6. 游戏生命周期控制
+// ==========================================
+function startGame() {
+  document.getElementById('modalBackdrop').style.display = 'none';
+  clearInterval(loopTimer);
+  clearInterval(spawnTimer);
+  clearInterval(clockTimer);
+
+  timeLeft = GAME_DURATION;
+  gameRunning = true;
+
+  ['red', 'blue'].forEach(team => {
+    state[team].hp = 100;
+    state[team].streak = 0;
+    state[team].kills = 0;
+    state[team].usedIds.clear();
+    state[team].zombies = [];
+    state[team].freezeUntil = 0;
+    state[team].locked = false;
+    document.getElementById(`ult-${team}`).classList.remove('active');
+    document.getElementById(`freeze-${team}`).classList.remove('active');
+    document.getElementById(`score-${team}`).textContent = '击杀: 0';
+    updateCastleHUD(team);
+    updateSkillPreview(team);
+    renderQuestion(team);
+  });
+
+  // 初始刷出第一波僵尸
+  spawnZombieWave();
+
+  loopTimer = setInterval(updateBattleFrame, 50);
+  spawnTimer = setInterval(spawnZombieWave, 4200);
+  clockTimer = setInterval(() => {
+    if (!gameRunning) return;
+    timeLeft -= 1;
+    const m = String(Math.floor(timeLeft / 60)).padStart(2, '0');
+    const s = String(timeLeft % 60).padStart(2, '0');
+    document.getElementById('timerDisplay').textContent = `⏱ ${m}:${s}`;
+
+    if (timeLeft <= 0) {
+      let result = '平局！双方成功守住城堡';
+      if (state.red.hp > state.blue.hp) result = '🏆 红队获胜！(城堡剩余血量更高)';
+      else if (state.blue.hp > state.red.hp) result = '🏆 蓝队获胜！(城堡剩余血量更高)';
+      else if (state.red.kills > state.blue.kills) result = '🏆 红队获胜！(击杀僵尸更多)';
+      else if (state.blue.kills > state.red.kills) result = '🏆 蓝队获胜！(击杀僵尸更多)';
+      endGame(result);
+    }
+  }, 1000);
+}
+
+function endGame(headline) {
+  gameRunning = false;
+  clearInterval(loopTimer);
+  clearInterval(spawnTimer);
+  clearInterval(clockTimer);
+
+  const modal = document.getElementById('modalContent');
+  modal.innerHTML = `
+    <h1>${headline}</h1>
+    <div class="rules-grid">
+      <div>🔴 <b>红队战绩</b><br>城堡血量: ${state.red.hp} | 击杀僵尸: ${state.red.kills}</div>
+      <div>🔵 <b>蓝队战绩</b><br>城堡血量: ${state.blue.hp} | 击杀僵尸: ${state.blue.kills}</div>
+    </div>
+    <button class="start-btn" onclick="startGame()">🔄 再来一局</button>
+  `;
+  document.getElementById('modalBackdrop').style.display = 'flex';
+}
+
+function resetToMenu() {
+  gameRunning = false;
+  clearInterval(loopTimer);
+  clearInterval(spawnTimer);
+  clearInterval(clockTimer);
+  location.reload();
+}
+</script>
+</body>
+</html>
